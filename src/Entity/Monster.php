@@ -25,6 +25,9 @@
 	])]
 	#[AsCrudEntity(
 		basePath: '/monsters',
+		method: [
+			AsCrudEntity::METHOD_READ,
+		],
 		strict: [
 			'locations' => [
 				'camps',
