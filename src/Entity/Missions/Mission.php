@@ -8,6 +8,7 @@
 	use DaybreakStudios\Utility\DoctrineEntities\EntityInterface;
 	use Doctrine\DBAL\Types\Types;
 	use Doctrine\ORM\Mapping as ORM;
+	use Dunglas\DoctrineJsonOdm\Type\JsonDocumentType;
 	use Gedmo\Mapping\Annotation\Translatable;
 
 	#[ORM\Entity]
@@ -16,11 +17,11 @@
 	#[ORM\InheritanceType('SINGLE_TABLE')]
 	#[ORM\DiscriminatorColumn(name: 'kind', enumType: MissionKind::class)]
 	#[ORM\DiscriminatorMap([
-		MissionKind::Main->value => ActivityMission::class,
-		MissionKind::Side->value => ActivityMission::class,
-		MissionKind::Extra->value => ActivityMission::class,
-		MissionKind::Optional->value => QuestMission::class,
-		MissionKind::Assignment->value => QuestMission::class,
+		MissionKind::Main->value => MainMission::class,
+		MissionKind::Side->value => SideMission::class,
+		MissionKind::Extra->value => ExtraMission::class,
+		MissionKind::Optional->value => OptionalMission::class,
+		MissionKind::Assignment->value => AssignmentMission::class,
 	])]
 	#[AsCrudEntity(
 		basePath: '/missions',
@@ -74,7 +75,7 @@
 		#[ORM\Column(type: Types::TEXT, nullable: true)]
 		protected ?string $description = null;
 
-		#[ORM\Embedded]
+		#[ORM\Column(type: JsonDocumentType::NAME, nullable: true, options: ['jsonb' => true])]
 		protected ?MissionChapter $chapter = null;
 
 		#[ORM\Column(options: ['unsigned' => true])]

@@ -1,7 +1,9 @@
 <?php
 	namespace App\Import\Models\Missions;
 
+	use App\Entity\Missions\AssignmentMission;
 	use App\Entity\Missions\Mission;
+	use App\Entity\Missions\OptionalMission;
 	use App\Entity\Missions\QuestMission;
 	use App\Game\MissionIconKind;
 	use App\Game\MissionKind;
@@ -24,12 +26,12 @@
 		public int $lives;
 
 		public function createMission(): Mission {
-			$ctor = match ($this->kind) {
-				MissionKind::Optional => QuestMission::optional(...),
-				MissionKind::Assignment => QuestMission::assignment(...),
+			$class = match ($this->kind) {
+				MissionKind::Optional => OptionalMission::class,
+				MissionKind::Assignment => AssignmentMission::class,
 				default => throw MissionConstructionException::incorrectKind(static::class, $this->kind),
 			};
 
-			return $ctor($this->id, $this->sort, $this->level, $this->icon, $this->timeLimitMinutes, $this->lives);
+			return new $class($this->id, $this->sort, $this->level, $this->icon, $this->timeLimitMinutes, $this->lives);
 		}
 	}
