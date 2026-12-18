@@ -69,13 +69,6 @@
 					$batchGroup->increment();
 				}
 
-				if ($data->setBonus) {
-					$bonus = $this->bonus($data->setBonus, $stagedBonuses, $batchGroup);
-
-					$set->setBonus($bonus);
-					$batchGroup->increment($bonus->getRanks()->count() + 1);
-				}
-
 				if ($data->setBonusId) {
 					$skill = $this->entityManager->getRepository(Skill::class)->findOneByGameId($data->setBonusId);
 
@@ -84,9 +77,6 @@
 
 					$set->setSetBonusSkill($skill);
 				}
-
-				if ($data->groupBonus)
-					$set->setGroupBonus($this->bonus($data->groupBonus, $stagedBonuses, $batchGroup));
 
 				if ($data->groupBonusId) {
 					$skill = $this->entityManager->getRepository(Skill::class)->findOneByGameId($data->groupBonusId);

@@ -18,4 +18,14 @@
 				),
 			);
 		}
+
+		public static function invalidValue(string $what, mixed $actual): static {
+			return new static(
+				sprintf(
+					'The value "%s" is not valid for %s',
+					$actual,
+					$what,
+				),
+			);
+		}
 	}

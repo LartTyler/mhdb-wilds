@@ -3,9 +3,12 @@
 
 	use App\Import\AsImporter;
 	use App\Import\BatchManager;
+	use App\Import\Filter\Filters;
+	use App\Import\Filter\Strategies\ConsensusStrategy;
+	use App\Import\Filter\Voters\DenyUntilVoter;
+	use App\Import\Filter\Voters\MatchVoter;
 	use App\Import\ImportContext;
 	use App\Import\ImporterInterface;
-	use App\Import\Importers\Weapons\AbstractWeaponImporter;
 	use App\Import\ProgressIndicator;
 	use Doctrine\ORM\EntityManagerInterface;
 	use Symfony\Component\Console\Attribute\AsCommand;
@@ -52,6 +55,12 @@
 					'f',
 					InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY,
 					'If provided, only the importers whose class name matches the given value(s) will be run',
+				)
+				->addOption(
+					'skip-until',
+					null,
+					InputOption::VALUE_REQUIRED,
+					'Skip importers until the named importer is encountered; useful for resuming failed imports',
 				);
 		}
 
@@ -59,7 +68,16 @@
 			if (!$output instanceof ConsoleOutputInterface)
 				throw new \LogicException('This command requires a ' . ConsoleOutputInterface::class);
 
-			$filters = array_map(fn(string $item) => strtolower($item), $input->getOption('filter'));
+			$filters = new Filters(new ConsensusStrategy());
+
+			if ($skipUntil = $input->getOption('skip-until')) {
+				$filters->addVoter(new DenyUntilVoter(strtolower($skipUntil)));
+			}
+
+			if ($matches = $input->getOption('filter')) {
+				$filters->addVoter(new MatchVoter(array_map(strtolower(...), $matches)));
+			}
+
 			$batch = new BatchManager($this->entityManager, (int)$input->getOption('batch-size'));
 
 			$context = new ImportContext(
@@ -71,12 +89,13 @@
 
 			foreach ($this->importers as $importer) {
 				$displayName = '<fg=cyan>' . $importer::class . '</>';
-				$context->progressIndicator->start('Running ' . $displayName);
 
-				if (!$this->shouldImporterRun($importer::class, $filters)) {
-					$context->progressIndicator->finish('Skipped ' . $displayName, '<fg=bright-red>⨯</>');
+				if (!$filters->allow($importer::class)) {
+					$output->writeln(' <fg=gray>○</> Skipped ' . $displayName);
 					continue;
 				}
+
+				$context->progressIndicator->start('Running ' . $displayName);
 
 				$fn = $importer instanceof ImporterInterface ? $importer->import(...) : $importer;
 				$fn($context);
@@ -91,22 +110,5 @@
 			file_put_contents($this->lastImportFilePath, date(\DateTimeInterface::RFC3339));
 
 			return static::SUCCESS;
-		}
-
-		protected function shouldImporterRun(string $class, array $filters): bool {
-			if (!$filters)
-				return true;
-
-			$className = strtolower(substr($class, strrpos($class, '\\') + 1));
-
-			foreach ($filters as $filter) {
-				if (str_contains($className, $filter))
-					return true;
-			}
-
-			if (is_a($class, AbstractWeaponImporter::class, true) && in_array('weapons', $filters))
-				return true;
-
-			return false;
 		}
 	}

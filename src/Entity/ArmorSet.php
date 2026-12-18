@@ -108,52 +108,12 @@
 			return $this->getPieces()->matching($criteria)->first() ?: null;
 		}
 
-		/**
-		 * @return ArmorSetBonus|null
-		 * @deprecated Set bonuses are now fully defined as skills; use {@link ArmorSet::getSetBonusSkill()} instead.
-		 */
-		public function getBonus(): ?ArmorSetBonus {
-			return $this->bonus;
-		}
-
-		/**
-		 * @param ArmorSetBonus|null $bonus
-		 *
-		 * @return $this
-		 * @deprecated Set bonuses are now fully defined as skills; use {@link ArmorSet::setSetBonusSkill()} instead.
-		 */
-		public function setBonus(?ArmorSetBonus $bonus): static {
-			$this->bonus = $bonus;
-			return $this;
-		}
-
 		public function getSetBonusSkill(): ?Skill {
 			return $this->setBonusSkill;
 		}
 
 		public function setSetBonusSkill(?Skill $setBonusSkill): static {
 			$this->setBonusSkill = $setBonusSkill;
-			return $this;
-		}
-
-		/**
-		 * @return ArmorSetBonus|null
-		 * @deprecated Group bonuses are now fully defined as skills; use {@link ArmorSet::getGroupBonusSkill()}
-		 * instead.
-		 */
-		public function getGroupBonus(): ?ArmorSetBonus {
-			return $this->groupBonus;
-		}
-
-		/**
-		 * @param ArmorSetBonus|null $groupBonus
-		 *
-		 * @return $this
-		 * @deprecated Group bonuses are now fully defined as skills; use {@link ArmorSet::setGroupBonusSkill()}
-		 * instead.
-		 */
-		public function setGroupBonus(?ArmorSetBonus $groupBonus): static {
-			$this->groupBonus = $groupBonus;
 			return $this;
 		}
 

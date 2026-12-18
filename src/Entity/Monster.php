@@ -17,6 +17,12 @@
 
 	#[ORM\Entity]
 	#[ORM\Table(name: 'monsters')]
+	#[ORM\InheritanceType('SINGLE_TABLE')]
+	#[ORM\DiscriminatorColumn(name: 'kind', enumType: MonsterKind::class)]
+	#[ORM\DiscriminatorMap([
+		MonsterKind::Large->value => LargeMonster::class,
+		MonsterKind::Small->value => SmallMonster::class,
+	])]
 	#[AsCrudEntity(
 		basePath: '/monsters',
 		strict: [
@@ -29,111 +35,72 @@
 		use EntityTrait;
 		use GameIdTrait;
 
-		#[ORM\Column(enumType: MonsterKind::class)]
-		private MonsterKind $kind;
+		protected MonsterKind $kind;
 
 		#[ORM\Column(enumType: Species::class)]
-		private Species $species;
+		protected Species $species;
 
 		#[Translatable]
 		#[ORM\Column(nullable: true)]
-		private ?string $name;
-
-		#[ORM\Embedded]
-		private MonsterSize $size;
+		protected ?string $name;
 
 		#[Translatable]
 		#[ORM\Column(type: Types::TEXT, nullable: true)]
-		private ?string $description = null;
+		protected ?string $description = null;
 
 		#[Translatable]
 		#[ORM\Column(type: Types::TEXT, nullable: true)]
-		private ?string $features = null;
-
-		#[Translatable]
-		#[ORM\Column(type: Types::TEXT, nullable: true)]
-		private ?string $tips = null;
+		protected ?string $features = null;
 
 		#[ORM\Column(options: ['unsigned' => true])]
-		private int $baseHealth = 0;
+		protected int $baseHealth = 0;
 
 		/**
 		 * @var Selectable<Ailment>&Collection<Ailment>
 		 */
 		#[ORM\ManyToMany(targetEntity: Ailment::class)]
 		#[ORM\JoinTable(name: 'monster_ailments')]
-		private Collection&Selectable $ailments;
+		protected Collection&Selectable $ailments;
 
 		/**
 		 * @var Selectable<Location>&Collection<Location>
 		 */
 		#[ORM\ManyToMany(targetEntity: Location::class)]
 		#[ORM\JoinTable(name: 'monster_locations')]
-		private Collection&Selectable $locations;
-
-		/**
-		 * @var Selectable<MonsterResistance>&Collection<MonsterResistance>
-		 */
-		#[ORM\OneToMany(mappedBy: 'monster', targetEntity: MonsterResistance::class, cascade: ['all'], orphanRemoval: true)]
-		private Collection&Selectable $resistances;
-
-		/**
-		 * @var Selectable<MonsterWeakness>&Collection<MonsterWeakness>
-		 */
-		#[ORM\OneToMany(mappedBy: 'monster', targetEntity: MonsterWeakness::class, cascade: ['all'], orphanRemoval: true)]
-		private Collection&Selectable $weaknesses;
+		protected Collection&Selectable $locations;
 
 		/**
 		 * @var Selectable<MonsterReward>&Collection<MonsterReward>
 		 */
 		#[ORM\OneToMany(mappedBy: 'monster', targetEntity: MonsterReward::class, cascade: ['all'], orphanRemoval: true)]
-		private Collection&Selectable $rewards;
-
-		/**
-		 * @var Selectable<MonsterVariant>&Collection<MonsterVariant>
-		 */
-		#[ORM\OneToMany(mappedBy: 'monster', targetEntity: MonsterVariant::class, cascade: ['all'], orphanRemoval: true)]
-		private Collection&Selectable $variants;
+		protected Collection&Selectable $rewards;
 
 		/**
 		 * @var Selectable<MonsterPart>&Collection<MonsterPart>
 		 */
 		#[ORM\OneToMany(mappedBy: 'monster', targetEntity: MonsterPart::class, cascade: ['all'], orphanRemoval: true)]
-		private Collection&Selectable $parts;
+		protected Collection&Selectable $parts;
 
 		/**
 		 * @var Element[]
 		 */
 		#[ORM\Column(enumType: Element::class)]
-		private array $elements = [];
+		protected array $elements = [];
 
-		public function __construct(int $gameId, MonsterKind $kind, Species $species, string $name) {
+		protected function __construct(int $gameId, MonsterKind $kind, Species $species, string $name) {
 			$this->gameId = $gameId;
 			$this->kind = $kind;
 			$this->species = $species;
 			$this->name = $name;
-			$this->size = new MonsterSize();
 
 			$this->ailments = new ArrayCollection();
 			$this->locations = new ArrayCollection();
-			$this->resistances = new ArrayCollection();
-			$this->weaknesses = new ArrayCollection();
 			$this->rewards = new ArrayCollection();
-			$this->variants = new ArrayCollection();
 			$this->parts = new ArrayCollection();
-		}
-
-		public function getSize(): MonsterSize {
-			return $this->size;
 		}
 
 		public function getKind(): MonsterKind {
 			return $this->kind;
-		}
-
-		public function setKind(MonsterKind $kind): static {
-			$this->kind = $kind;
-			return $this;
 		}
 
 		public function getSpecies(): Species {
@@ -175,20 +142,6 @@
 		 */
 		public function getLocations(): Selectable&Collection {
 			return $this->locations;
-		}
-
-		/**
-		 * @return Collection<MonsterResistance>&Selectable<MonsterResistance>
-		 */
-		public function getResistances(): Selectable&Collection {
-			return $this->resistances;
-		}
-
-		/**
-		 * @return Collection<MonsterWeakness>&Selectable<MonsterWeakness>
-		 */
-		public function getWeaknesses(): Selectable&Collection {
-			return $this->weaknesses;
 		}
 
 		/**
@@ -239,51 +192,12 @@
 			return $this;
 		}
 
-		public function getTips(): ?string {
-			return $this->tips;
-		}
-
-		public function setTips(?string $tips): static {
-			$this->tips = $tips;
-			return $this;
-		}
-
 		public function getBaseHealth(): int {
 			return $this->baseHealth;
 		}
 
 		public function setBaseHealth(int $baseHealth): static {
 			$this->baseHealth = $baseHealth;
-			return $this;
-		}
-
-		/**
-		 * @return Collection<MonsterVariant>&Selectable<MonsterVariant>
-		 */
-		public function getVariants(): Selectable&Collection {
-			return $this->variants;
-		}
-
-		public function getVariant(VariantKind $kind): ?MonsterVariant {
-			$criteria = Criteria::create()
-				->where(Criteria::expr()->eq('kind', $kind))
-				->setMaxResults(1);
-
-			return $this->getVariants()->matching($criteria)->first() ?: null;
-		}
-
-		/**
-		 * @param VariantKind[] $kinds
-		 *
-		 * @return $this
-		 */
-		public function removeOrphanedVariants(array $kinds): static {
-			$criteria = Criteria::create()->where(Criteria::expr()->notIn('kind', $kinds));
-			$matching = $this->getVariants()->matching($criteria);
-
-			foreach ($matching as $key => $_)
-				$this->getVariants()->remove($key);
-
 			return $this;
 		}
 
