@@ -60,19 +60,9 @@
 		#[ORM\OneToMany(mappedBy: 'armorSet', targetEntity: Armor::class)]
 		private Collection&Selectable $pieces;
 
-		#[ORM\ManyToOne(targetEntity: ArmorSetBonus::class)]
-		#[ORM\JoinColumn(onDelete: 'SET NULL')]
-		#[Deprecated("Set bonuses are now fully defined as skills; use setBonusSkill instead")]
-		private ?ArmorSetBonus $bonus = null;
-
 		#[ORM\ManyToOne(targetEntity: Skill::class)]
 		#[ORM\JoinColumn(onDelete: 'SET NULL')]
 		private ?Skill $setBonusSkill = null;
-
-		#[ORM\ManyToOne(targetEntity: ArmorSetBonus::class)]
-		#[ORM\JoinColumn(onDelete: 'SET NULL')]
-		#[Deprecated("Group bonuses are now fully defined as skills; use groupBonusSkill instead")]
-		private ?ArmorSetBonus $groupBonus = null;
 
 		#[ORM\ManyToOne(targetEntity: Skill::class)]
 		#[ORM\JoinColumn(onDelete: 'SET NULL')]

@@ -3,8 +3,6 @@
 
 	use App\Entity\Armor;
 	use App\Entity\ArmorSet;
-	use App\Entity\ArmorSetBonus;
-	use App\Entity\ArmorSetBonusRank;
 	use App\Entity\Item;
 	use App\Entity\MaterialCost;
 	use App\Entity\Skill;
@@ -17,7 +15,6 @@
 	use App\Import\ImportContext;
 	use App\Import\ImportException;
 	use App\Import\Models\ArmorModel;
-	use App\Import\Models\SeriesBonusModel;
 	use App\Import\Models\SeriesModel;
 	use App\Import\Strings;
 	use Gedmo\Translatable\Entity\Translation;
@@ -29,14 +26,6 @@
 			$importData = $this->serializer->deserialize(file_get_contents($path), SeriesModel::class . '[]', 'json');
 
 			$context->progressStart(count($importData));
-
-			/** @var array<int, ArmorSetBonus> $stagedBonuses */
-			$stagedBonuses = [];
-			$batchHook = $context->batch->hook(
-				function() use (&$stagedBonuses) {
-					$stagedBonuses = [];
-				},
-			);
 
 			// An array of game IDs from all visited armor sets.
 			/** @var int[] $visitedSets */
@@ -118,7 +107,6 @@
 			}
 
 			$context->batch->dispatch();
-			$batchHook->disconnect();
 
 			// Purge armor sets that weren't part of the import.
 			$this->entityManager->createQueryBuilder()
@@ -253,74 +241,5 @@
 			$crafting->removeMaterials(...$toRemove);
 
 			return $armor;
-		}
-
-		/**
-		 * @param SeriesBonusModel          $data
-		 * @param array<int, ArmorSetBonus> $stagedBonuses
-		 * @param BatchGroup                $batchGroup
-		 *
-		 * @return ArmorSetBonus
-		 */
-		protected function bonus(SeriesBonusModel $data, array &$stagedBonuses, BatchGroup $batchGroup): ArmorSetBonus {
-			$skill = $this->entityManager->getRepository(Skill::class)->findOneBy(
-				[
-					'gameId' => $data->skill,
-				],
-			);
-
-			if (!$skill)
-				throw ImportException::notFound('skill', 'game ID', $data->skill, 'set bonus');
-
-			$batchGroup->increment();
-
-			$bonus = $this->entityManager->getRepository(ArmorSetBonus::class)->findOneBy(
-				[
-					'skill' => $skill,
-				],
-			) ?? $stagedBonuses[$skill->getId()] ?? null;
-
-			if (!$bonus) {
-				$bonus = new ArmorSetBonus($skill);
-				$this->entityManager->persist($bonus);
-
-				$stagedBonuses[$skill->getId()] = $bonus;
-			}
-
-			// An array of set ranks that have been visited, keyed by piece count.
-			/** @var array<int, true> $visited */
-			$visited = [];
-
-			foreach ($data->ranks as $rankData) {
-				$skillRank = $skill->getRank($rankData->skillLevel);
-
-				if (!$skillRank) {
-					throw ImportException::notFound(
-						'skill rank',
-						'(skillId, level)',
-						sprintf(
-							'(%d, %d)',
-							$skill->getId(),
-							$rankData->skillLevel,
-						),
-						'set bonus',
-					);
-				}
-
-				$rank = $bonus->getOrCreateRank($rankData->pieces, $skillRank);
-				$visited[$rank->getPieces()] = true;
-
-				$batchGroup->increment();
-			}
-
-			/** @var ArmorSetBonusRank $rank */
-			foreach ($bonus->getRanks() as $rank) {
-				if (!isset($visited[$rank->getPieces()])) {
-					$this->entityManager->remove($rank);
-					$batchGroup->increment();
-				}
-			}
-
-			return $bonus;
 		}
 	}
