@@ -104,6 +104,8 @@
 					} else {
 						throw ImportException::invalidValue('objective target kind', $targetData->kind);
 					}
+
+					$mission->setObjective($objective);
 				}
 
 				if ($rewardData = $data->rewards) {
