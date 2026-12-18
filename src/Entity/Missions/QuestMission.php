@@ -6,25 +6,25 @@
 	use Doctrine\ORM\Mapping as ORM;
 	use Gedmo\Mapping\Annotation\Translatable;
 
-	#[ORM\Entity]
-	class QuestMission extends Mission {
+	#[ORM\MappedSuperclass]
+	abstract class QuestMission extends Mission {
 		#[Translatable]
 		#[ORM\Column(nullable: true)]
-		private ?string $clientName = null;
+		protected ?string $clientName = null;
 
 		#[ORM\Column(options: ['unsigned' => true])]
-		private int $level;
+		protected int $level;
 
 		#[ORM\Column]
-		private MissionIconKind $icon;
+		protected MissionIconKind $icon;
 
 		#[ORM\Column(options: ['unsigned' => true])]
-		private int $timeLimitMinutes;
+		protected int $timeLimitMinutes;
 
 		#[ORM\Column(options: ['unsigned' => true])]
-		private int $lives;
+		protected int $lives;
 
-		public function __construct(
+		protected function __construct(
 			MissionKind $kind,
 			int $gameId,
 			int $sort,
@@ -84,27 +84,5 @@
 		public function setLives(int $lives): static {
 			$this->lives = $lives;
 			return $this;
-		}
-
-		public static function optional(
-			int $gameId,
-			int $sort,
-			int $level,
-			MissionIconKind $icon,
-			int $timeLimitMinutes,
-			int $lives,
-		): static {
-			return new static(MissionKind::Optional, $gameId, $sort, $level, $icon, $timeLimitMinutes, $lives);
-		}
-
-		public static function assignment(
-			int $gameId,
-			int $sort,
-			int $level,
-			MissionIconKind $icon,
-			int $timeLimitMinutes,
-			int $lives,
-		): static {
-			return new static(MissionKind::Optional, $gameId, $sort, $level, $icon, $timeLimitMinutes, $lives);
 		}
 	}

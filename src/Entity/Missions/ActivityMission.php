@@ -7,15 +7,15 @@
 	use Doctrine\Common\Collections\Selectable;
 	use Doctrine\ORM\Mapping as ORM;
 
-	#[ORM\Entity]
-	class ActivityMission extends Mission {
+	#[ORM\MappedSuperclass]
+	abstract class ActivityMission extends Mission {
 		/**
 		 * @var Collection<ActivityMissionTask>&Selectable<ActivityMissionTask>
 		 */
 		#[ORM\OneToMany(mappedBy: 'mission', targetEntity: ActivityMissionTask::class, cascade: ['all'], orphanRemoval: true)]
-		private Collection&Selectable $tasks;
+		protected Collection&Selectable $tasks;
 
-		public function __construct(MissionKind $kind, int $gameId, int $sort) {
+		protected function __construct(MissionKind $kind, int $gameId, int $sort) {
 			parent::__construct($kind, $gameId, $sort);
 			$this->tasks = new ArrayCollection();
 		}
@@ -25,17 +25,5 @@
 		 */
 		public function getTasks(): Collection&Selectable {
 			return $this->tasks;
-		}
-
-		public static function main(int $gameId, int $sort): static {
-			return new static(MissionKind::Main, $gameId, $sort);
-		}
-
-		public static function side(int $gameId, int $sort): static {
-			return new static(MissionKind::Side, $gameId, $sort);
-		}
-
-		public static function extra(int $gameId, int $sort): static {
-			return new static(MissionKind::Extra, $gameId, $sort);
 		}
 	}

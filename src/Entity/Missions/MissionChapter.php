@@ -1,12 +1,8 @@
 <?php
 	namespace App\Entity\Missions;
 
-	use Doctrine\ORM\Mapping as ORM;
-
-	#[ORM\Embeddable]
 	class MissionChapter {
 		public int $major;
-
 		public ?int $minor;
 
 		public function getMajor(): int {

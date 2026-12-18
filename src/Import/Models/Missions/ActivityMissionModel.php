@@ -2,6 +2,9 @@
 	namespace App\Import\Models\Missions;
 
 	use App\Entity\Missions\ActivityMission;
+	use App\Entity\Missions\ExtraMission;
+	use App\Entity\Missions\MainMission;
+	use App\Entity\Missions\SideMission;
 	use App\Game\MissionKind;
 
 	class ActivityMissionModel extends MissionModel {
@@ -11,13 +14,13 @@
 		public array $tasks;
 
 		public function createMission(): ActivityMission {
-			$ctor = match ($this->kind) {
-				MissionKind::Main => ActivityMission::main(...),
-				MissionKind::Side => ActivityMission::side(...),
-				MissionKind::Extra => ActivityMission::extra(...),
+			$class = match ($this->kind) {
+				MissionKind::Main => MainMission::class,
+				MissionKind::Side => SideMission::class,
+				MissionKind::Extra => ExtraMission::class,
 				default => throw MissionConstructionException::incorrectKind(static::class, $this->kind),
 			};
 
-			return $ctor($this->id, $this->sort);
+			return new $class($this->id, $this->sort);
 		}
 	}
