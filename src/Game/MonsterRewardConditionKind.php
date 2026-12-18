@@ -14,4 +14,5 @@
 		case TemperedWoundDestroyed = 'tempered-wound-destroyed';
 		case CarveCrystallized = 'carve-crystallized';
 		case BrokenFragment = 'broken-fragment';
+		case Fishing = 'fishing';
 	}

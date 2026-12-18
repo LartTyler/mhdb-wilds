@@ -6,8 +6,9 @@
 
 		public function __construct(protected BatchManager $manager) {}
 
-		public function increment(int $amount = 1): void {
+		public function increment(int $amount = 1): static {
 			$this->counter += $amount;
+			return $this;
 		}
 
 		public function finish(): void {

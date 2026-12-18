@@ -2,6 +2,7 @@
 	namespace App\Import\Importers;
 
 	use App\Entity\Item;
+	use App\Entity\LargeMonster;
 	use App\Entity\Location;
 	use App\Entity\Monster;
 	use App\Entity\MonsterEffectResistance;
@@ -13,12 +14,14 @@
 	use App\Entity\MonsterStatusResistance;
 	use App\Entity\MonsterStatusWeakness;
 	use App\Entity\MonsterVariant;
+	use App\Entity\SmallMonster;
 	use App\Game\MonsterKind;
 	use App\Game\Species;
 	use App\Game\VariantKind;
 	use App\Import\AsImporter;
 	use App\Import\ImportContext;
 	use App\Import\ImportException;
+	use App\Import\Models\LargeMonsterModel;
 	use App\Import\Models\MonsterEffectResistanceModel;
 	use App\Import\Models\MonsterEffectWeaknessModel;
 	use App\Import\Models\MonsterElementResistanceModel;
@@ -26,13 +29,14 @@
 	use App\Import\Models\MonsterModel;
 	use App\Import\Models\MonsterStatusResistanceModel;
 	use App\Import\Models\MonsterStatusWeaknessModel;
+	use App\Import\Models\SmallMonsterModel;
 	use App\Import\Strings;
 	use Gedmo\Translatable\Entity\Translation;
 
-	#[AsImporter]
+	#[AsImporter(priority: 90)]
 	class MonsterImporter extends AbstractImporter {
 		public function __invoke(ImportContext $context): void {
-			$path = $context->path('LargeMonsters.json');
+			$path = $context->path('Monsters.json');
 			$importData = $this->serializer->deserialize(file_get_contents($path), MonsterModel::class . '[]', 'json');
 
 			$strings = $this->entityManager->getRepository(Translation::class);
@@ -46,7 +50,9 @@
 			foreach ($importData as $data) {
 				$context->progressAdvance();
 
-				// Exclude "large monsters" without a species, e.g. the "High Purrformance Barrel Puncher"
+				$batch = $context->batch->group();
+
+				// Exclude monsters without a species, e.g. the "High Purrformance Barrel Puncher"
 				if ($data->species === Species::None)
 					continue;
 
@@ -59,52 +65,67 @@
 				);
 
 				if (!$monster) {
-					$monster = new Monster($data->id, MonsterKind::Large, $data->species, $data->getEnglishName());
-					$this->entityManager->persist($monster);
+					if ($data instanceof LargeMonsterModel) {
+						$monster = new LargeMonster($data->id, $data->species, $data->getEnglishName());
+					} else if ($data instanceof SmallMonsterModel) {
+						$monster = new SmallMonster($data->id, $data->species, $data->getEnglishName());
+					}
 				} else {
-					$monster
-						->setKind(MonsterKind::Large)
-						->setSpecies($data->species);
+					$monster->setSpecies($data->species);
 				}
 
 				$monster->setBaseHealth($data->baseHealth);
 
-				$monster->getSize()
-					->setBase($data->size->base)
-					->setMini($data->size->mini)
-					->setSilver($data->size->silver)
-					->setGold($data->size->gold);
-
 				foreach ($data->names as $locale => $name) {
 					$strings->translate($monster, 'name', $locale, $name);
 
-					if ($desc = $data->descriptions[$locale] ?? null)
+					if ($desc = $data->descriptions[$locale] ?? null) {
 						$strings->translate($monster, 'description', $locale, Strings::clean($desc));
-
-					if ($features = $data->features[$locale] ?? null)
-						$strings->translate($monster, 'features', $locale, Strings::clean($features));
-
-					if ($tips = $data->tips[$locale] ?? null)
-						$strings->translate($monster, 'tips', $locale, Strings::clean($tips));
-				}
-
-				/** @var VariantKind[] $visitedVariants */
-				$visitedVariants = [];
-
-				foreach ($data->variants as $variantData) {
-					$variant = $monster->getVariant($variantData->kind);
-					$visitedVariants[] = $variantData->kind;
-
-					if (!$variant) {
-						$variant = new MonsterVariant($monster, $variantData->kind, $variantData->getEnglishName());
-						$this->entityManager->persist($variant);
+						$batch->increment();
 					}
 
-					foreach ($variantData->names as $locale => $name)
-						$strings->translate($variant, 'name', $locale, $name);
+					if ($features = $data->features[$locale] ?? null) {
+						$strings->translate($monster, 'features', $locale, Strings::clean($features));
+						$batch->increment();
+					}
+
+					if ($tips = $data->tips[$locale] ?? null) {
+						$strings->translate($monster, 'tips', $locale, Strings::clean($tips));
+						$batch->increment();
+					}
 				}
 
-				$monster->removeOrphanedVariants($visitedVariants);
+				if ($data instanceof LargeMonsterModel) {
+					assert($monster instanceof LargeMonster);
+
+					$monster->getSize()
+						->setBase($data->size->base)
+						->setMini($data->size->mini)
+						->setSilver($data->size->silver)
+						->setGold($data->size->gold);
+
+					/** @var VariantKind[] $visitedVariants */
+					$visitedVariants = [];
+
+					foreach ($data->variants ?? [] as $variantData) {
+						$variant = $monster->getVariant($variantData->kind);
+						$visitedVariants[] = $variantData->kind;
+
+						if (!$variant) {
+							$variant = new MonsterVariant($monster, $variantData->kind, $variantData->getEnglishName());
+							$this->entityManager->persist($variant);
+
+							$batch->increment();
+						}
+
+						foreach ($variantData->names as $locale => $name) {
+							$strings->translate($variant, 'name', $locale, $name);
+							$batch->increment();
+						}
+					}
+
+					$monster->removeOrphanedVariants($visitedVariants);
+				}
 
 				$monster->getLocations()->clear();
 
@@ -119,12 +140,11 @@
 						throw ImportException::notFound('location', 'gameId', $locationId, 'monsters');
 
 					$monster->getLocations()->add($location);
+
+					$batch->increment();
 				}
 
-				$context->batch->increment(
-					count($data->variants) + count($data->names) * 4 + count($data->locations)
-					+ 1,
-				);
+				$batch->increment()->finish();
 			}
 
 			$context->batch->dispatch();
@@ -135,7 +155,13 @@
 			foreach ($importData as $data) {
 				$context->progressAdvance();
 
-				/** @var Monster $monster */
+				// Only large monsters have weakness and resistance data.
+				if (!$data instanceof LargeMonsterModel) {
+					continue;
+				}
+
+				// The monster must exist at this point, since we would have created it in the previous loop.
+				/** @var LargeMonster $monster */
 				$monster = $this->entityManager->getRepository(Monster::class)->findOneBy(
 					[
 						'gameId' => $data->id,
